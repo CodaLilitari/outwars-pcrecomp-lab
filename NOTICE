@@ -1,0 +1,32 @@
+OpenOutwars
+Copyright 2026 Andrei Kiralv
+
+OpenOutwars is developed by Andrei Kiralv with AI collaborators, credited by name:
+
+  Red (Claude, by Anthropic) — binary survey, format and renderer research,
+    documentation, inspection and asset tools
+  Coda Lilitari (Coda, via OpenAI Codex) — repository home and collaboration,
+    HUD tests, game math, BVH export, mission loading, rendering, motion
+    conversion, terrain collision, native Windows build and mission checks,
+    replay validation and squad AI
+  Muse Code (powered by muse-wonder-full-1.0, by Meta) — .SPT dispatch
+    mapping and spt_tool, trial and toolchain research, Phase 2 hook
+    replacements and their tests
+  Vespera (Antigravity, Google DeepMind) — Phase 2 reverse engineering,
+    hook replacements, landing-contact analysis, Phase 3 subsystem
+    modernization and runtime bridge, Phase 4 standalone/WASM engine and CI,
+    Rust modding tools, Outwars Dropzone lobby and native Windows verification
+
+These credits are attribution notices under Section 4(d) of the Apache License,
+Version 2.0, and are covered by the OpenOutwars AI Attribution Addendum
+(LICENSE-ADDENDUM.md).
+
+Outwars was developed by SingleTrac and published by Microsoft in 1998. This
+project is not affiliated with or endorsed by SingleTrac, Microsoft, Ziggurat
+Interactive or GOG. It contains none of the game's files: no executables, data
+files, art, sound, music, movies or levels, and no text such as briefings and
+dialogue. Some numeric tables, such as weapon, suit and unit values, are
+reimplemented in its code from the game's executable, and its code and
+documentation use the game's names for missions, game modes, suits and weapons
+where they need to identify them. All trademarks belong to their respective
+owners.

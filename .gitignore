@@ -1,0 +1,11 @@
+# Allow only this numeric validation harness.
+*
+!.gitignore
+!README.md
+!functions.tsv
+!check.py
+!runner.c
+!hunt_cases.py
+!NOTICE
+!LICENSE
+!LICENSE-ADDENDUM.md
