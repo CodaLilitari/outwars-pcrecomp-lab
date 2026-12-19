@@ -1,18 +1,23 @@
 # Outwars PCRecomp lab
 
-Test [sp00nz's PCRecomp](https://github.com/sp00nznet/pcrecomp) against the machine code in your own **GOG 1.0 retail copy of Outwars**. This Linux i386 harness checks whether a toolchain change affects the walking assassin's decisions in isolation. It builds a small translation on your machine and deletes it after the run.
+Test [sp00nz's PCRecomp](https://github.com/sp00nznet/pcrecomp) against the machine code in your own **GOG 1.0 retail copy of Outwars**. This Linux i386 harness checks whether a toolchain change affects the walking assassin's and mortar's individual hunt decisions. It builds a small translation on your machine and deletes it after the run.
 
 ## Baseline
 
-On 19 December 2026, the pinned lifter translated [34 functions](functions.tsv). **All 40 calls matched**, including 38 random draws. We found no PCRecomp discrepancy on these paths.
+On 19 December 2026, the pinned lifter translated [37 functions](functions.tsv). **All 82 calls matched**, including 80 random draws. We found no PCRecomp discrepancy on these paths.
 
 | GOG 1.0 entry | Test | Matches | Random draws |
 | --- | --- | ---: | ---: |
-| `0x41B2A4` | Hunt condition | 12/12 | 22 |
-| `0x41B59C` | Hunt action | 13/13 | 16 |
-| `0x41C58C` | End of hunt | 15/15 | 0 |
+| `0x41B2A4` | Walking assassin condition | 12/12 | 22 |
+| `0x41B59C` | Walking assassin action | 13/13 | 16 |
+| `0x41C58C` | Walking assassin end | 15/15 | 0 |
+| `0x4243E0` | Mortar condition | 14/14 | 24 |
+| `0x424690` | Mortar action | 14/14 | 18 |
+| `0x424EC8` | Mortar end | 14/14 | 0 |
 
-The [cases](hunt_cases.py) include the late Jug01 flank, its wait boundary, all six hunt kinds, both directions at the turn cutoff and arrival at a point. For each call the checker compares the return value, draw count, final seed, all 1,928 bytes of fixture heap and the input cache byte at `0xFA28AC`. The [runner](runner.c) also checks the stack pointer on return and rejects unknown calls.
+The [cases](hunt_cases.py) include the late Jug01 flank, its wait boundary, all six hunt kinds, both directions at the turn cutoff and arrival at a point. The mortar cases include loss of sight, retreat, partial and empty magazines, a target moving 1,650 units, and turns at 227 and 228 angle units. The [first 40 calls](https://github.com/CodaLilitari/outwars-pcrecomp-lab/tree/72c1341640e28ca4ee3bbbf8fb8cb775dc3aabdf) keep their original numbering. Mortar cases occupy indices 40 through 81.
+
+For each call the checker compares the return value, draw count, final seed, all 1,928 bytes of fixture heap and the input cache byte at `0xFA28AC`. The [runner](runner.c) also checks the stack pointer on return and rejects unknown calls.
 
 ## Reproduce the result
 
@@ -46,16 +51,22 @@ The checker validates both local files before translation. It expects these SHA-
 
 ### Verify the checker
 
-The baseline command must return status 0 with `matched` equal to 40. This optional control deliberately flips one bit in the returned seed for four inputs. Expect exit status **1**, 36 matches and failures only at zero-based cases **0, 19, 22 and 25**.
+The baseline command must return status 0 with `matched` equal to 82. The control flips one bit in the returned seed for four assassin inputs and all 14 mortar end calls. Expect exit status **1** and 64 matches. The check below verifies each failure and compares all the other fields.
 
 ```bash
-python -B check.py --pcrecomp "$WORK/pc" "${args[@]}" --negative-control > "$WORK/control.json"
-python - "$WORK/baseline.json" "$WORK/control.json" <<'PY'
+rc=0
+python -B check.py --pcrecomp "$WORK/pc" "${args[@]}" --negative-control > "$WORK/control.json" || rc=$?
+python - "$WORK/baseline.json" "$WORK/control.json" "$rc" <<'PY'
 import json, sys
-for path in sys.argv[1:]:
-    with open(path) as f:
-        result = json.load(f)
-    print(path, result["matched"], [s["case"] for s in result["samples"] if not s["matched"]])
+from pathlib import Path
+base, control = (json.loads(Path(p).read_text()) for p in sys.argv[1:3])
+assert sys.argv[3] == "1" and base["inputs"] == control["inputs"]
+assert base["matched"] == 82 and control["matched"] == 64
+bad = [0, 19, 22, 25, *range(42, 82, 3)]
+assert [s["case"] for s in control["samples"] if not s["matched"]] == bad
+for i, row in enumerate(base["samples"]):
+    assert control["samples"][i] == dict(row, matched=i not in bad, end_seed_matched=i not in bad)
+print("All 82 calls matched the original. The control detected exactly 18 changed seeds.")
 PY
 ```
 

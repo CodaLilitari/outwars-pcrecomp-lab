@@ -1,4 +1,4 @@
-/* Linux i386 harness for the three GOG 1.0 hunt callbacks.
+/* Linux i386 harness for the GOG 1.0 assassin and mortar hunt callbacks.
  * Input is one trusted, in-memory test fixture produced by check.py. */
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -57,7 +57,8 @@ int main(void)
     const uint32_t heap = 0x10001000, stack_top = 0x0f100000;
     uint32_t head[6], pair[2];
     take(head, sizeof head);
-    if ((head[0] != 0x41b2a4 && head[0] != 0x41b59c && head[0] != 0x41c58c) ||
+    if ((head[0] != 0x41b2a4 && head[0] != 0x41b59c && head[0] != 0x41c58c &&
+         head[0] != 0x4243e0 && head[0] != 0x424690 && head[0] != 0x424ec8) ||
         head[4] > 4096 || head[5] > 512) return 6;
     region(base, end - base);
     region(heap, 4096);
@@ -80,7 +81,7 @@ int main(void)
     if (c.esp != stack_top - 0x100) return 9;
 #ifdef NEGATIVE_CONTROL
     /* Exercise the verifier after the translated function has returned. */
-    if (head[3] == 1576125677u) seed ^= 1;
+    if (head[3] == 1576125677u || head[0] == 0x424ec8) seed ^= 1;
 #endif
     uint32_t result[] = {c.eax, seed, draws, calls, rd8(0xfa273c + 8 * 0x2e)};
     if (fwrite(result, sizeof result, 1, stdout) != 1 ||

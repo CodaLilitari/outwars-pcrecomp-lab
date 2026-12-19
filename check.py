@@ -14,12 +14,13 @@ import capstone
 import pefile
 import unicorn
 
-from hunt_cases import assassin_hunt
+from hunt_cases import assassin_hunt, mortar_hunt
 
 HERE = Path(__file__).resolve().parent
 GOG = "484c7dc19a6f45e81af6a85e617761e01ec64ea784b17c45f8274fccf8f6a4c3"
 SINTAB = "e62ff1754774e689d4719cdff313deb6c5ec5552da7fd9e569824bd9563f4535"
-CASES = {0x41B2A4: 12, 0x41B59C: 13, 0x41C58C: 15}
+CASES = {0x41B2A4: 12, 0x41B59C: 13, 0x41C58C: 15,
+         0x4243E0: 14, 0x424690: 14, 0x424EC8: 14}
 CC_FLAGS = ["-m32", "-O2", "-fno-strict-aliasing", "-fwrapv"]
 
 
@@ -34,8 +35,8 @@ def compile_runner(pc, exe, build, flags):
             continue
         lo, hi, name = row.split()
         spec.append(f"0x{lo} {int(hi, 16) - int(lo, 16)} {name}\n")
-    if len(spec) != 34:
-        sys.exit("Expected 34 function bounds")
+    if len(spec) != 37:
+        sys.exit("Expected 37 function bounds")
     (build / "bounds.txt").write_text("".join(spec))
     lift = [sys.executable, "-B", pc / "tools/lift/lift32_cpu.py", exe, "bounds.txt", "lifted.c"]
     p = subprocess.run(lift, cwd=build, timeout=45, capture_output=True, text=True)
@@ -105,6 +106,7 @@ def compare(rules, exe, runner):
         return ret
 
     rows = assassin_hunt(rules, exe, test_call)
+    rows.extend(mortar_hunt(rules, exe, test_call))
     counts = Counter(int(r["routine"], 16) for r in results)
     if counts != CASES or len(results) != len(rows):
         sys.exit("Incomplete fixture coverage")
@@ -116,7 +118,7 @@ def main():
     for flag in ("exe", "pcrecomp", "openoutwars", "work"):
         ap.add_argument("--" + flag, required=True, type=lambda s: Path(s).resolve())
     ap.add_argument("--negative-control", action="store_true",
-                    help="Flip a returned seed bit in four samples. Expected exit status 1.")
+                    help="Flip a returned seed bit in four assassin calls and all 14 mortar end calls. Expected exit status 1.")
     args = ap.parse_args()
     pc, exe, root, work = args.pcrecomp, args.exe, args.openoutwars, args.work
     if digest(exe) != GOG:

@@ -14,6 +14,9 @@
 41B2A4 41B582 hunt_condition
 41B59C 41C573 hunt_run
 41C58C 41C86C hunt_end
+4243E0 424672 mortar_condition
+424690 424EA9 mortar_run
+424EC8 4250F4 mortar_end
 447C04 447C0B get_cliff
 447C14 447C1B get_brain
 447C1C 447C23 get_steer
