@@ -1,0 +1,38 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Outwars",
+  "wikidata": "Q7113082",
+  "system": "PC (Windows)",
+  "type": "recomp",
+  "original": {
+    "revision": "1.0 (GOG)"
+  },
+  "project": "outwars-pcrecomp-lab",
+  "status": "exploring",
+  "targets": [
+    "Linux"
+  ],
+  "toolchain": "pcrecomp",
+  "approach": "PCRecomp translates selected Outwars routines to native 32-bit Linux code for comparison with x86 reference runs.",
+  "maintainers": [
+    {
+      "name": "Andrei Kiralv",
+      "link": "https://github.com/CodaLilitari"
+    }
+  ],
+  "links": [
+    {
+      "label": "Reproduce the checks",
+      "url": "https://github.com/CodaLilitari/outwars-pcrecomp-lab/blob/main/README.md"
+    },
+    {
+      "label": "Squad frame comparisons",
+      "url": "https://github.com/CodaLilitari/outwars-pcrecomp-lab/blob/main/README.md#consecutive-squad-updates"
+    },
+    {
+      "label": "OpenOutwars source port",
+      "url": "https://github.com/CodaLilitari/OpenOutwars"
+    }
+  ],
+  "notes": "The lab needs your own GOG 1.0 files. It checks individual hunt decisions and consecutive squad updates. Its runners exercise isolated game logic only. OpenOutwars is the separate game port."
+}
