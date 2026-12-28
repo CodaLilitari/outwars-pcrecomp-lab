@@ -2,6 +2,8 @@
 
 Test [sp00nz's PCRecomp](https://github.com/sp00nznet/pcrecomp) against the machine code in your own **GOG 1.0 retail copy of Outwars**. These Linux i386 checks cover individual hunt decisions and [consecutive squad updates](#consecutive-squad-updates). They build temporary translations on your machine and delete them after the run.
 
+**Try [OpenOutwars](https://github.com/CodaLilitari/OpenOutwars).** The [standalone preview](https://github.com/CodaLilitari/OpenOutwars/releases/latest) loads levels from your own copy of *Outwars*. For the original GOG 1.0 executable on Windows, the project also offers [optional graphics and audio upgrades](https://github.com/CodaLilitari/OpenOutwars/blob/main/docs/phase3.md), including an enhanced visual mode.
+
 ## Baseline
 
 On 19 December 2026, the pinned lifter translated [37 functions](functions.tsv). **All 82 calls matched**, including 80 random draws. We found no PCRecomp discrepancy on these paths.
