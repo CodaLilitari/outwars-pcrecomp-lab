@@ -1,6 +1,6 @@
 # Outwars PCRecomp lab
 
-Test [sp00nz's PCRecomp](https://github.com/sp00nznet/pcrecomp) against the machine code in your own **GOG 1.0 retail copy of Outwars**. This Linux i386 harness checks whether a toolchain change affects the walking assassin's and mortar's individual hunt decisions. It builds a small translation on your machine and deletes it after the run.
+Test [sp00nz's PCRecomp](https://github.com/sp00nznet/pcrecomp) against the machine code in your own **GOG 1.0 retail copy of Outwars**. These Linux i386 checks cover individual hunt decisions and [consecutive squad updates](#consecutive-squad-updates). They build temporary translations on your machine and delete them after the run.
 
 ## Baseline
 
@@ -80,11 +80,87 @@ python -B check.py --pcrecomp "$CANDIDATE" "${args[@]}" > "$WORK/candidate.json"
 
 For a reproducible finding, give the two PCRecomp commit IDs, compiler and Python versions, the first differing case and routine, and the mismatching fields from `samples`. The report includes input hashes and the first eight differing heap offsets. A failed lift, compile or dispatch needs its diagnostic from stderr. Please keep game files, generated translations, memory dumps and build products local.
 
-## What the comparison establishes
+## What the individual calls establish
 
 [OpenOutwars' Unicorn fixture](https://github.com/CodaLilitari/OpenOutwars/blob/f13872ef7958b9502a7c422ce1bb8ad5ca11b4b2/tools/emulate_laborer_rules.py) runs the original instructions. The runner starts a fresh process per call with the same initial heap, clock, target and image data words read on the original path. Inputs travel through a pipe. The original fixture models the random generator. The translated code runs the retail random function with a local seed cell in place of the CRT thread lookup.
 
-Both sides share setup and data. A pass covers only the exercised decisions. Full-game execution, continuous random sequencing and mission replay are outside this test. The 900-tick Jug01 comparison belongs to OpenOutwars. The next useful comparison here is a squadmate moving through consecutive updates.
+Both sides share setup and data. A pass covers only the exercised decisions. Full-game execution and mission replay are outside this lab. The 900-tick Jug01 comparison belongs to OpenOutwars.
+
+## Consecutive squad updates
+
+[check_squads.py](check_squads.py) runs the original 32-bit code under Unicorn alongside a [compiled runner](squad_runner.c). The runner uses [138 entry points](squads.tsv) with explicit bounds. This exercises PCRecomp's CPU-struct lifter independently of automatic function discovery.
+
+On unmodified PCRecomp [a21419f](https://github.com/sp00nznet/pcrecomp/commit/a21419f672449b719a658c2edcc6c2bac198eaab), the first ANUB03 marine update reached `0x004A00B5` through a computed jump. That address is a local arm inside the lifted routine at `0x0049F644`. At `0x0049F687`, the program uses a byte offset computed before the jump. The lifter missed all 13 local destinations and sent the address to the runner's dispatcher, which rejects unknown calls.
+
+With the companion CS switch patch, **5,313/5,313 squad frames** agreed between Unicorn and the translation. All 138 entries ran. The two-member Mik01 squad brings the total to 7,187 actor updates. GCC 15.2 and Clang 21.1.8 gave identical results. Clang warned about extra parentheses in generated comparisons.
+
+| Recording | Squad | Actors | Frames checked against Unicorn | Random draws | Initial positions matching recording |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ANUB03_death | 0 | 1 | 346 | 0 | 346 |
+| ANUB03_glider | 0 | 1 | 500 | 0 | 500 |
+| ANUB03_death | 1 | 1 | 346 | 20 | 29 |
+| ANUB03_glider | 1 | 1 | 500 | 403 | 19 |
+| ANUB03_death | 14 | 1 | 346 | 229 | 346 |
+| ANUB03_glider | 14 | 1 | 500 | 745 | 17 |
+| rag02_idle | 3 | 1 | 901 | 631 | 5 |
+| Mik01_route | 15 | 2 | 1,874 | 3,100 | 12 |
+| **Total** | | | **5,313** | **5,128** | |
+
+The last column is a separate check of the lead actor's position against the original full-game recording. Three sequences match the recording throughout. Five diverge. The fixture isolates one squad, uses open air and simplified ray and sound services, and omits the rest of the world. The cause of each divergence remains unverified. Every frame still has to match the original code running in the same isolated environment.
+
+### Reproduce the switch failure and test a fix
+
+Use the Linux environment, `GOG` and external `WORK` directory from the baseline above, with GNU `timeout` available. These commands use two separate checkouts to preserve the original baseline. The squad test also needs the installation's `misn` directory and the ANUB03, Mik01 and rag02 missions. It checks hashes for the executable, sine table, missions and four recordings. Use trusted source checkouts. The harness executes their Python code and the translated C locally.
+
+```bash
+git clone https://github.com/sp00nznet/pcrecomp.git "$WORK/pc-squad"
+git -C "$WORK/pc-squad" checkout --detach a21419f672449b719a658c2edcc6c2bac198eaab
+git clone https://github.com/CodaLilitari/OpenOutwars.git "$WORK/ow-squad"
+git -C "$WORK/ow-squad" checkout --detach 8e5f7f8b2b4fa8f893ca3d3eeca92b9fefbc5084
+squad=(--openoutwars "$WORK/ow-squad" --exe "$GOG/outwars.exe" --work "$WORK")
+rc=0
+python -B check_squads.py --pcrecomp "$WORK/pc-squad" "${squad[@]}" \
+    --case ANUB03_death/0 2>"$WORK/stock.log" || rc=$?
+test "$rc" = 2 && grep 'tick 0: untranslated call 004a00b5' "$WORK/stock.log"
+```
+
+Apply the companion patch to that clean PCRecomp checkout or set `CANDIDATE` to a checkout with the equivalent fix. The candidate used here has SHA-256 `46c88b2fa8948bc5b0b1ba62a9f0534e12c83387ef77dc1ce5b1d0e8bf607d48` for `tools/lift/lift32_cpu.py` with LF line endings.
+
+```bash
+CANDIDATE="$WORK/pc-squad"
+git -C "$CANDIDATE" am /path/to/pcrecomp-watcom-switches.patch
+python -B check_squads.py --pcrecomp "$CANDIDATE" "${squad[@]}" >"$WORK/squads.json"
+rc=0
+python -B check_squads.py --pcrecomp "$CANDIDATE" "${squad[@]}" \
+    --negative-control >"$WORK/squads-control.json" || rc=$?
+python - "$WORK/squads.json" "$WORK/squads-control.json" "$rc" <<'PY'
+import json, sys
+from pathlib import Path
+good, bad = [json.loads(Path(p).read_text()) for p in sys.argv[1:3]]
+assert good["scope"] == "all" and not good["negative_control"]
+assert good["matched"] == good["ticks"] == 5313 and good["actor_updates"] == 7187
+assert good["translated"] == good["executed"] == 138 and good["draws"] == 5128
+assert sys.argv[3] == "1" and bad["matched"] == 5267
+for row in bad["cases"]:
+    expected = {1: "seed", 2: "heap", 3: "stack", 4: "0x52c000", row["ticks"] - 1: "returns"}
+    if row["squad"]:
+        expected[0] = "draws"
+    assert len(row["failures"]) == len(expected)
+    for fault in row["failures"]:
+        assert list(fault["differences"]) == [expected.pop(fault["tick"])]
+    row["failures"] = []
+assert bad == dict(good, matched=5267, negative_control=True)
+print("All frames matched and the checker found exactly the 46 injected differences.")
+PY
+```
+
+For Clang, add `--cc clang` to the positive run. Use `--case Mik01_route/15` for just the two-actor sequence. The full run requires every translated entry to execute. The controls flip bits in the observations received by the checker. Both simulations and the game files stay untouched.
+
+### What runs on each frame
+
+One child process receives a starting snapshot per sequence through a pipe. The [marine fixture](https://github.com/CodaLilitari/OpenOutwars/blob/8e5f7f8b2b4fa8f893ca3d3eeca92b9fefbc5084/tools/emulate_marine_escort.py) loads with seed 1. The [flyer fixture](https://github.com/CodaLilitari/OpenOutwars/blob/8e5f7f8b2b4fa8f893ca3d3eeca92b9fefbc5084/tools/emulate_flying_assassin.py) checks the load seed against the recording. For rag02 and Mik01, the initial projectile pool gets one damage record per slot so the launcher can run. A complete projectile simulation is outside this test.
+
+After setup, the runner receives only player pose, the flyer test's glider flag and timing. Both sides advance their own squad state and execute the retail random routine with a local seed cell. A third check computes each expected draw and seed in Python. Every frame compares return values, random call sites and values in order, final seed, the allocated heap, the 4 KiB stack page and twelve writable image pages. Both sides check stack balance. Unmonitored image writes and unknown dispatches fail the test.
 
 ## Credits and distribution
 

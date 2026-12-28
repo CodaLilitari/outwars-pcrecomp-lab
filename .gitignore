@@ -6,6 +6,9 @@
 !check.py
 !runner.c
 !hunt_cases.py
+!squads.tsv
+!check_squads.py
+!squad_runner.c
 !NOTICE
 !LICENSE
 !LICENSE-ADDENDUM.md
