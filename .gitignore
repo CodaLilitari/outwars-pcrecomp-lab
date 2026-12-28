@@ -9,6 +9,8 @@
 !squads.tsv
 !check_squads.py
 !squad_runner.c
+!test_generated_switch.py
+!verify_catalog.py
 !NOTICE
 !LICENSE
 !LICENSE-ADDENDUM.md

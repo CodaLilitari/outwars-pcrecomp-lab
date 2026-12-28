@@ -86,6 +86,26 @@ For a reproducible finding, give the two PCRecomp commit IDs, compiler and Pytho
 
 Both sides share setup and data. A pass covers only the exercised decisions. Full-game execution and mission replay are outside this lab. The 900-tick Jug01 comparison belongs to OpenOutwars.
 
+## Verify [PCRecomp PR #426](https://github.com/sp00nznet/pcrecomp/pull/426) without the game
+
+The patched 32-bit disassembler and CPU-struct lifter recognize a CS jump whose index has already been multiplied by four. Both tools also use the preceding bounds check to avoid reading into a neighboring table.
+
+Start in this lab's root. With the Python environment from the baseline above, run the following in Bash on Linux. Keep `WORK` outside Git. The last command also requires a multilib compiler and i386 execution support.
+
+```bash
+WORK="${WORK:-$(mktemp -d)}"
+CANDIDATE="$WORK/pc-fixed"
+FIX=cacd3601fd8d3669e89d86ca80619132088e7013
+git init -q "$CANDIDATE"
+git -C "$CANDIDATE" fetch --depth=1 --no-tags https://github.com/CodaLilitari/pcrecomp.git "$FIX"
+git -C "$CANDIDATE" checkout --detach "$FIX"
+python -B "$CANDIDATE/tools/disasm/disasm32.py" --selftest
+python -B "$CANDIDATE/tools/lift/lift32_cpu.py" --selftest
+TMPDIR="$WORK" python -B test_generated_switch.py "$CANDIDATE" gcc
+```
+
+The optional [compiled check](test_generated_switch.py) runs two local arms, an external destination and a target that changes after translation. It checks the return value and guest stack at two image bases. On Linux use `gcc` or `clang` with multilib. On Windows run `py -3 -B test_generated_switch.py PATH_TO_PCRECOMP cl` from a Visual Studio x86 tools prompt. All three compilers exercised the same missed local arm on the stock toolchain and passed on the pinned revision.
+
 ## Consecutive squad updates
 
 [check_squads.py](check_squads.py) runs the original 32-bit code under Unicorn alongside a [compiled runner](squad_runner.c). The runner uses [138 entry points](squads.tsv) with explicit bounds. This exercises PCRecomp's CPU-struct lifter independently of automatic function discovery.
@@ -110,7 +130,7 @@ The last column is a separate check of the lead actor's position against the ori
 
 ### Reproduce the switch failure and test a fix
 
-Use the Linux environment, `GOG` and external `WORK` directory from the baseline above, with GNU `timeout` available. These commands use two separate checkouts to preserve the original baseline. The squad test also needs the installation's `misn` directory and the ANUB03, Mik01 and rag02 missions. It checks hashes for the executable, sine table, missions and four recordings. Use trusted source checkouts. The harness executes their Python code and the translated C locally.
+Use the Linux environment, `GOG` and external `WORK` directory from the baseline above, with GNU `timeout` available. The commands below keep the original baseline checkouts intact. The squad test also needs the installation's `misn` directory and the ANUB03, Mik01 and rag02 missions. It checks hashes for the executable, sine table, missions and four recordings. Use trusted source checkouts. The harness executes their Python code and the translated C locally.
 
 ```bash
 git clone https://github.com/sp00nznet/pcrecomp.git "$WORK/pc-squad"
@@ -124,11 +144,10 @@ python -B check_squads.py --pcrecomp "$WORK/pc-squad" "${squad[@]}" \
 test "$rc" = 2 && grep 'tick 0: untranslated call 004a00b5' "$WORK/stock.log"
 ```
 
-Apply the companion patch to that clean PCRecomp checkout or set `CANDIDATE` to a checkout with the equivalent fix. The candidate used here has SHA-256 `46c88b2fa8948bc5b0b1ba62a9f0534e12c83387ef77dc1ce5b1d0e8bf607d48` for `tools/lift/lift32_cpu.py` with LF line endings.
+Use the separate `CANDIDATE` checkout from the game-free check above, or point it at your own revision. The candidate used here has SHA-256 `46c88b2fa8948bc5b0b1ba62a9f0534e12c83387ef77dc1ce5b1d0e8bf607d48` for `tools/lift/lift32_cpu.py` with LF line endings.
 
 ```bash
-CANDIDATE="$WORK/pc-squad"
-git -C "$CANDIDATE" am /path/to/pcrecomp-watcom-switches.patch
+test -f "$CANDIDATE/tools/lift/lift32_cpu.py"
 python -B check_squads.py --pcrecomp "$CANDIDATE" "${squad[@]}" >"$WORK/squads.json"
 rc=0
 python -B check_squads.py --pcrecomp "$CANDIDATE" "${squad[@]}" \
@@ -161,6 +180,28 @@ For Clang, add `--cc clang` to the positive run. Use `--case Mik01_route/15` for
 One child process receives a starting snapshot per sequence through a pipe. The [marine fixture](https://github.com/CodaLilitari/OpenOutwars/blob/8e5f7f8b2b4fa8f893ca3d3eeca92b9fefbc5084/tools/emulate_marine_escort.py) loads with seed 1. The [flyer fixture](https://github.com/CodaLilitari/OpenOutwars/blob/8e5f7f8b2b4fa8f893ca3d3eeca92b9fefbc5084/tools/emulate_flying_assassin.py) checks the load seed against the recording. For rag02 and Mik01, the initial projectile pool gets one damage record per slot so the launcher can run. A complete projectile simulation is outside this test.
 
 After setup, the runner receives only player pose, the flyer test's glider flag and timing. Both sides advance their own squad state and execute the retail random routine with a local seed cell. A third check computes each expected draw and seed in Python. Every frame compares return values, random call sites and values in order, final seed, the allocated heap, the 4 KiB stack page and twelve writable image pages. Both sides check stack balance. Unmonitored image writes and unknown dispatches fail the test.
+
+### Separate catalogue check
+
+The squad comparisons supply explicit function bounds. To inspect automatic discovery separately, run [verify_catalog.py](verify_catalog.py) against catalogues from the same retail executable. This optional test uses the pinned revisions above and checks 15 known CS switch sites. It reads numeric metadata and the local executable. Keep the JSON catalogues outside Git.
+
+```bash
+catalog_check() {
+    tree="$1"
+    mode="$2"
+    shift 2
+    python -B "$tree/tools/disasm/disasm32.py" "$GOG/outwars.exe" \
+        --output "$WORK/catalog-$mode.json" "$@" || return 1
+    python -B verify_catalog.py --pcrecomp "$tree" --exe "$GOG/outwars.exe" \
+        --catalog "$WORK/catalog-$mode.json" --mode "$mode"
+}
+catalog_check "$WORK/pc-squad" stock
+catalog_check "$CANDIDATE" patched
+printf '%s\n' '["0x4A20F4"]' > "$WORK/entry.json"
+catalog_check "$CANDIDATE" seeded --seed-functions "$WORK/entry.json"
+```
+
+Direct probes at the 15 addresses recovered 196 table slots on the patched revision. Both default catalogues contain code spans for 13 of those sites. The final command supplies a candidate function start to exercise the two remaining sites in the same routine. The entry affects only static analysis. Whether the game calls the routine is a separate question.
 
 ## Credits and distribution
 
